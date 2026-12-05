@@ -1,26 +1,35 @@
 # RPG CLI
 
-Um RPG de terminal feito em Java, com combate por turnos, classes e
-um sistema de inventário.
+RPG de combate por turnos com uma arena 3D em ASCII e uma versão de terminal.
+Na arena, a câmera ortográfica elevada mostra o herói à esquerda e o inimigo à
+direita. O cenário passa pelo filtro ASCII e a interface é desenhada por cima.
 
-### Sobre
+### Como executar
 
-Olá! Seja bem-vindo ao RPG CLI, um RPG feito para terminal, sendo um jogo
-bem simples para se explorar as mecânicas.
+Use um **JDK 25 ou superior** e o Gradle Wrapper do repositório.
 
-Fiz esse jogo para ser simples de fazer, e não é nada tão sério. Porém
-decidi fazê-lo em Java, por ser uma linguagem que eu domino e quero
-aprimorar as habilidades nela.
+```bash
+./gradlew :lwjgl3:run          # arena gráfica
+./gradlew :terminal:run        # jogo no terminal
+./gradlew test                # testes de domínio
+./gradlew :lwjgl3:desktopImage # aplicativo com runtime Java
+```
 
-O jogo é feito para ser simples, mas divertido, para as pessoas jogarem em
-um terminal comum. Talvez em algum momento futuro eu faça o jogo crescer com
-uma interface gráfica e mais mecânicas. Mas por enquanto é só isso.
+No Windows, use `gradlew.bat`. O pacote de `desktopImage` fica em
+`lwjgl3/build/desktop/` e é gerado para o sistema operacional da build.
 
-Feito com Java 25 e Maven.
+### Como jogar na arena
 
-**ATENÇÃO: Ainda em Desenvolvimento para a versão 1.0!**
+Escolha uma classe com `1` a `5` e aperte `Enter` para lutar. Você também
+pode usar o mouse. Durante a luta, use `1` para atacar, `2` para defender e
+`3` para abrir a mochila. Selecione um slot com `1` a `8`. Use `0` ou
+`Esc` para fechar a mochila e manter seu turno.
 
-### Como jogar
+No resultado, `Enter` inicia outra luta e `C` volta à escolha de classe.
+`F2` alterna a densidade ASCII, `F3` alterna entre ASCII e 3D, `F4` alterna
+o realce de bordas, `F5` recarrega o shader e `M` silencia o áudio.
+
+### Como jogar no terminal
 
 Em todas as telas, digite o número da opção e aperte ENTER.
 
@@ -50,7 +59,7 @@ dano, multiplicador e uma classe: Human, Wizard, Witch, Warrior ou Berserk. Cada
 classe tem seus próprios valores iniciais, um conjunto para o jogador e outro
 para o inimigo. Detalhes em [Sistema de entidade](Document/EntitySystem.md).
 
-**Combate:** é por turnos, com um `Controller` que conduz as rodadas. O inimigo
+**Combate:** é por turnos, com uma `BattleSession` compartilhada pela arena e pelo terminal. O inimigo
 é novo a cada combate, com classe e nome sorteados, e a cada turno sorteia uma
 ação: atacar, defender ou regenerar (se a regeneração estiver em recarga, ele
 ataca). A regeneração e o ataque têm 30% de chance de aplicar o multiplicador.
@@ -80,39 +89,14 @@ Mais regras em [Sistema de inventário](Document/Inventory.md) e
 
 ### Arquitetura
 
-O código é dividido em duas partes: o **`core`**, com as regras do jogo, e a
-**`view/terminal`**, tudo o que conversa com o terminal.
+- `domain` reúne as regras Java de entidades, inventário e combate.
+- `terminal` adapta as regras aos menus e à entrada do terminal.
+- `core` usa o domínio para apresentar a arena, o HUD e o inventário no libGDX.
+- `lwjgl3` abre a janela desktop e empacota o aplicativo.
+- `assets` contém os recursos gráficos carregados pelo aplicativo.
 
-```
-src/main/java/dete/org
-├── Main.java                # ponto de entrada
-├── init/                    # GameLoop: monta o jogo e roda o laço principal
-├── core/                    # regras do jogo, sem nada de terminal
-│   ├── controller/          # fluxo do combate (Controller e as ações do jogador e do inimigo)
-│   ├── entity/              # Entity, Player, Enemy, classes e atributos
-│   ├── inventory/           # Inventory, Item, propriedades e itens
-│   ├── input/               # PlayerInput, UserAction e EnemyInput
-│   ├── presenters/          # interfaces que o core usa para mostrar algo ao jogador
-│   └── dto/                 # resultados simples, como o AttackResult
-└── view/terminal/           # tudo o que fala com o terminal
-    ├── presenters/          # implementações dos presenters para o terminal
-    └── ...                  # telas (CombatUI, MenuIU, InventoryUI), InputScanner e TerminalUI
-```
-
-- **A dependência vai só em um sentido:** a `view` e o `init` usam o `core`,
-  e o `core` nunca importa nada da `view`.
-- **O `core` não lê nem escreve no terminal.** Para mostrar algo, ele chama uma
-  interface de `presenters` (`CombatPresenter`, `MenuPresenter` e
-  `InventoryPresenter`). Para receber uma escolha do jogador, ele usa o
-  `PlayerInput`.
-- **O terminal implementa essas interfaces** com `TerminalActionPresenter`,
-  `TerminalMenuPresenter`, `TerminalInventoryPresenter` e `InputScanner`.
-- **O `GameLoop` cria essas implementações** e as entrega ao `Controller`.
-
-Uma interface gráfica poderia entrar implementando as mesmas interfaces
-(os três presenters e o `PlayerInput`), sem mudar as regras do `core`.
-E isso é feito para o core ficar independente de qualquer interface gráfica
-que deseje implementar a qualquer momento.
+A base `core` e `lwjgl3` foi gerada com o template **Empty** do
+[gdx-liftoff 1.14.2.4](https://github.com/libgdx/gdx-liftoff/releases/tag/v1.14.2.4).
 
 ### Documentação
 
@@ -122,27 +106,12 @@ que deseje implementar a qualquer momento.
 - [Sistema de itens](Document/Items.md): itens e propriedades
 - [Guia de comandos](Document/COMMANDS.md): como buildar e executar o jogo
 
-### Como executar
-
-Requisitos: **JDK 25** e [Maven](https://maven.apache.org/).
-Recomendação de IDE: [IntelliJ IDEA](https://www.jetbrains.com/idea/download).
-
-Rode o [build.sh](scripts/bash/build.sh) para fazer o build do jogo e depois execute o `.jar`
-gerado:
-
-```bash
-bash scripts/bash/build.sh
-java -jar target/RPG-CLI-0.4.jar
-```
-
-Mais detalhes no [Guia de comandos](Document/COMMANDS.md).
-
 ### Estado atual / próximos passos
 
 **O que funciona hoje:**
 - Combate por turnos contra inimigos aleatórios, com as cinco classes.
 - Inventário de 8 slots, com empilhamento, e a Poção de Vida.
-- O `core` separado do terminal, por meio de presenters e do `PlayerInput`.
+- Arena gráfica com câmera elevada, renderização ASCII, HUD e animações de combate.
 
 **O que ainda falta:**
 - Os itens só aparecem no início do jogo (ainda não há itens deixados pelos inimigos).

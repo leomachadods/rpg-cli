@@ -1,0 +1,2 @@
+rootProject.name = 'rpg-cli'
+include 'domain', 'terminal', 'core', 'lwjgl3'

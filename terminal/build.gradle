@@ -1,0 +1,13 @@
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation project(':domain')
+}
+
+application.mainClass = 'dete.org.Main'
+
+run {
+    standardInput = System.in
+}

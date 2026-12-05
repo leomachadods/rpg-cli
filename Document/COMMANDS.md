@@ -1,53 +1,23 @@
-## Guia de comandos no Linux para executar o jogo
+## Executar e empacotar o RPG CLI
 
-Todos os comandos abaixo devem ser rodados **na pasta raiz do projeto**
-(a que contém o `pom.xml` e a pasta `src`).
+Rode os comandos na raiz do projeto, onde fica o `settings.gradle`. O build
+usa **JDK 25 ou superior** e baixa o Gradle por meio do Wrapper. No Windows,
+troque `./gradlew` por `gradlew.bat`.
 
-Requisitos: **JDK 25** (ou mais novo) e o [Maven](https://maven.apache.org/).
+| Comando | Resultado |
+|---|---|
+| `./gradlew :lwjgl3:run` | Abre a arena ASCII. |
+| `./gradlew :terminal:run` | Abre o jogo no terminal. |
+| `./gradlew test` | Executa os testes do domínio. |
+| `./gradlew build` | Compila os módulos, testa o domínio e gera as distribuições. |
+| `./gradlew :lwjgl3:desktopImage` | Gera o aplicativo com runtime Java para o sistema da build. |
 
-### Buildar o jogo
+O aplicativo empacotado fica em `lwjgl3/build/desktop/`. No Linux, execute
+`lwjgl3/build/desktop/rpg-cli/bin/rpg-cli`. No Windows, abra
+`lwjgl3/build/desktop/rpg-cli/rpg-cli.exe`.
 
-O projeto tem o script `scripts/bash/build.sh`, que roda o comando:
+Para rodar o JAR com um JDK ou JRE 25 ou superior, use
+`java -jar lwjgl3/build/standalone/rpg-cli-0.4.jar`.
 
-```bash
-mvn clean package
-```
-
-- `clean` apaga a pasta `target`, com os arquivos de builds anteriores.
-- `package` compila o jogo e gera o arquivo `.jar` dentro de `target`.
-
-Para rodar o script:
-
-```bash
-bash scripts/bash/build.sh
-```
-
-O arquivo `scripts/bash/build.sh` não tem permissão de execução. Se preferir usar
-`./scripts/bash/build.sh`, rode antes `chmod +x scripts/bash/build.sh`. Também dá
-para rodar o comando `mvn clean package` direto.
-
-No fim do build, o arquivo gerado é o `target/RPG-CLI-0.4.jar`. O nome vem do
-`artifactId` e da `version` do `pom.xml` (`RPG-CLI` e `0.4`), então ele muda
-quando a versão mudar.
-
-### Executar o jogo
-
-Com o `.jar` gerado, execute:
-
-```bash
-java -jar <nome do arquivo>
-```
-
-Por exemplo:
-
-```bash
-java -jar target/RPG-CLI-0.4.jar
-```
-
-No lugar de `<nome do arquivo>`, use o caminho do `.jar` que está em `target`.
-
-### Observações
-
-- O jogo usa acentos e emojis. Se eles aparecerem quebrados, confira se o
-  terminal está configurado para UTF-8. No Windows, o Windows Terminal costuma
-  funcionar sem ajustes; no `cmd` antigo, rode `chcp 65001` antes.
+O terminal usa UTF-8. No `cmd` antigo do Windows, execute `chcp 65001` se os
+acentos ou emojis aparecerem incorretamente.

@@ -1,0 +1,74 @@
+plugins {
+    id 'application'
+}
+
+sourceSets.main.resources.srcDir rootProject.file('assets')
+
+application {
+    mainClass = 'dete.org.gdx.lwjgl3.Lwjgl3Launcher'
+    applicationDefaultJvmArgs = [
+        '--enable-native-access=ALL-UNNAMED',
+        '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED',
+        '--sun-misc-unsafe-memory-access=deny'
+    ]
+}
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+
+    constraints {
+        for (module in ['lwjgl', 'lwjgl-glfw', 'lwjgl-jemalloc', 'lwjgl-openal', 'lwjgl-opengl', 'lwjgl-stb']) {
+            implementation "org.lwjgl:$module:$lwjgl3Version"
+        }
+    }
+}
+
+def macOS = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('mac')
+
+run {
+    workingDir rootProject.file('assets')
+    environment '__GL_THREADED_OPTIMIZATIONS', '0'
+    if (macOS) jvmArgs '-XstartOnFirstThread'
+}
+
+def standaloneJar = tasks.register('standaloneJar', Jar) {
+    archiveBaseName = 'rpg-cli'
+    destinationDirectory = layout.buildDirectory.dir('standalone')
+    from sourceSets.main.output
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    exclude 'META-INF/INDEX.LIST', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    manifest {
+        attributes 'Main-Class': application.mainClass.get(),
+            'Enable-Native-Access': 'ALL-UNNAMED',
+            'Add-Exports': 'java.base/jdk.internal.misc',
+            'Multi-Release': 'true'
+    }
+}
+
+assemble.dependsOn standaloneJar
+
+tasks.register('desktopImage', Exec) {
+    group = 'distribution'
+    description = 'Packages a launcher and Java runtime for the current operating system.'
+    dependsOn standaloneJar
+    def archive = standaloneJar.flatMap { it.archiveFile }
+    def imageFolder = layout.buildDirectory.dir('desktop')
+    def executable = System.getProperty('os.name').startsWith('Windows') ? 'jpackage.exe' : 'jpackage'
+    def runtimeOptions = application.applicationDefaultJvmArgs.collectMany { ['--java-options', it] }
+    if (macOS) runtimeOptions += ['--java-options', '-XstartOnFirstThread']
+    inputs.file archive
+    inputs.property 'runtimeOptions', runtimeOptions
+    outputs.dir imageFolder
+    doFirst {
+        delete imageFolder
+        commandLine rootProject.file("${System.getProperty('java.home')}/bin/$executable"),
+            '--type', 'app-image', '--name', 'rpg-cli', '--dest', imageFolder.get().asFile,
+            '--input', archive.get().asFile.parentFile, '--main-jar', archive.get().asFile.name,
+            '--add-modules', 'java.base,java.desktop,java.management,jdk.unsupported,jdk.zipfs'
+        args runtimeOptions
+    }
+}

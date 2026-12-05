@@ -1,0 +1,24 @@
+name: Desktop build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - if: runner.os == 'Linux'
+        run: ./gradlew build :lwjgl3:desktopImage
+      - if: runner.os == 'Windows'
+        run: .\gradlew.bat build :lwjgl3:desktopImage

@@ -65,7 +65,7 @@ organiza itens em slots. Quem a possui e decide o seu tamanho é o `Player`
   id (String), e não quando são a mesma instância em memória.
 
 - Exibição: o `Inventory` não imprime nada. A tela da mochila é feita pela
-  `view`: o `InventoryController` pede ao `InventoryPresenter`
+  interface: a `BattleSession` pede ao `InventoryPresenter`
   (`presenterInventoryScreen`), que lê os slots por `Player.getInventorySlots()`
   e mostra a quantidade de cada pilha.
 
@@ -155,7 +155,7 @@ if (!player.addItemToInventory(pocao, 5)) {
 ```
 
 Para o menu escolher um item pelo número da tela (1 é o primeiro slot), como faz
-o `InventoryController`:
+o turno do jogador:
 
 ```java
 List<Inventory.InventorySlot> slots = player.getInventorySlots();
@@ -172,14 +172,11 @@ programação e não situações do jogo, então lançam exceção (o `Inventory
 
 ### Onde o inventário aparece no jogo
 
-- **Início do jogo (`GameLoop`):** o jogador (`new Player(Classes.HUMAN, "Dete")`)
-  recebe 10 Poções de Vida de cura 80. Com 8 slots e pilha de 10, a mochila
-  comporta até 80 poções.
-- **Combate:** a opção *Usar item* passa pelo `ActionPlayerController` e chama o
-  `InventoryController` (`useItemInCombat`). Ele pede ao `InventoryPresenter`
-  (implementado pelo `TerminalInventoryPresenter`, na `view/terminal`) para
-  mostrar a mochila e perguntar o número do item, lê a escolha pelo
-  `PlayerInput` e chama `Player.useItem`. Usar um item gasta o turno, e digitar
-  0 (ou um número inválido) volta sem perdê-lo.
+- **Início do jogo:** o herói recebe 10 Poções de Vida de cura 80. Com 8 slots e
+  pilhas de 10, a mochila comporta até 80 poções.
+- **Combate:** a opção *Usar item* abre a mochila pela `BattleSession`. O
+  terminal lê a escolha pelo `PlayerInput`, e a arena aceita o teclado ou o
+  mouse. A escolha de um item chama `Player.useItem` e gasta o turno. Cancelar
+  ou escolher um número inválido mantém o turno.
 - **Largar itens:** o `Player.dropItem` e o `presenterNotCanDropItem` já
   existem, mas o jogo ainda não tem uma opção para largar itens.

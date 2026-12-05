@@ -1,93 +1,34 @@
-# Arquitetura do Projeto
+# Arquitetura do RPG CLI
 
-Este documento descreve como o projeto é organizado
-em camadas, o que cada camada faz e como elas se comunicam.
+| Módulo | Responsabilidade |
+|---|---|
+| `domain` | Regras Java de entidades, inventário e combate. Os pacotes de domínio usam o namespace histórico `dete.org.core`. |
+| `terminal` | Menu, leitura de teclado e presenters do terminal. O ponto de entrada é `dete.org.Main`. |
+| `core` | Aplicação libGDX. Apresenta o menu, a arena, o HUD e as animações. |
+| `lwjgl3` | Launcher desktop e empacotamento. |
 
-## Visão geral
-
-O projeto é dividido em três camadas:
-
-| Camada | Pacote | Papel |
-|--------|--------|-------|
-| **Core** | `core` | Base do projeto. Contém todas as regras do jogo e **define as interfaces** pelas quais se comunica com o mundo externo. Não depende de nenhuma outra camada. |
-| **View** | `view/terminal` | Interface com o jogador. **Implementa** as interfaces definidas pelo `core` usando o terminal. |
-| **Init** | `init` | Montagem e execução. Cria o jogo, liga a `view` ao `core` e roda o laço principal. |
-
-O ponto de entrada é a classe `Main.java`.
-
-## Estrutura de pacotes
-
-```
-src/main/java/dete/org
-├── Main.java                # ponto de entrada
-├── init/                    # GameLoop: monta o jogo e roda o laço principal
-├── core/                    # regras do jogo, sem nada de terminal
-│   ├── controller/          # fluxo do combate (Controller e as ações do jogador e do inimigo)
-│   ├── entity/              # Entity, Player, Enemy, classes e atributos
-│   ├── inventory/           # Inventory, Item, propriedades e itens
-│   ├── input/               # PlayerInput, UserAction e EnemyInput
-│   ├── presenters/          # interfaces que o core usa para mostrar algo ao jogador
-│   └── dto/                 # resultados simples, como o AttackResult
-└── view/terminal/           # tudo o que fala com o terminal
-    ├── presenters/          # implementações dos presenters para o terminal
-    └── ...                  # telas (CombatUI, MenuIU, InventoryUI), InputScanner e TerminalUI
+```text
+terminal ────> domain
+lwjgl3 ──────> core ────> domain
 ```
 
-## Regra de dependência
+## Turnos
 
-A dependência vai em um único sentido:
+`BattleSession` recebe uma ação por vez e mantém a fase do combate. Ataque,
+defesa e uso válido de item encerram o turno do jogador. Abrir ou cancelar a
+mochila preserva o turno. Na fase seguinte, o cliente pode executar a ação do
+inimigo. O domínio atualiza a recarga por rodada e informa aos presenters os
+eventos que ocorreram.
 
-```
-   init ─────┐
-             ├──▶ core
-   view ─────┘
-```
+O terminal chama a sessão a partir do seu laço de entrada síncrona.
+A arena envia comandos e avança a fase do inimigo após a animação do jogador.
+O resultado pode ser exibido com os atributos finais antes de restaurar o
+herói para outra luta.
 
-- `init` e `view` usam o `core`.
-- O `core` **nunca** importa nada de fora dele.
+## Renderização
 
-Essa regra garante que as regras do jogo possam
-ser entendidas, testadas e evoluídas sem conhecer
-o terminal ou qualquer outra interface.
-
-## Como o core e a view se comunicam
-
-O `core` não lê nem escreve no terminal. Em vez
-disso, ele **define os contratos** de comunicação
-com o jogador, e a camada `view` **os implementa**.
-Esse é o ponto central da arquitetura: o `core` dita
-a interface, e quem depende dela é a `view`, não o contrário.
-
-### Saída: presenters
-
-Para mostrar algo ao jogador, o `core` chama uma
-interface de **presenter**, declarada em `core/presenters`:
-
-- `CombatPresenter`: exibição do combate;
-- `MenuPresenter`: exibição dos menus;
-- `InventoryPresenter`: exibição do inventário.
-
-As implementações para o terminal ficam em `view/terminal/presenters`.
-
-### Entrada: PlayerInput
-
-Para receber uma escolha do jogador, o `core` usa a interface **`PlayerInput`**, declarada em `core/input`. Na versão atual, a implementação lê os dados do terminal por meio do `InputScanner`.
-
-### Resumo do fluxo
-
-```
-core (define as interfaces)          view/terminal (implementa)
-───────────────────────────          ──────────────────────────
-CombatPresenter     ◀── implementa ── presenter de combate
-MenuPresenter       ◀── implementa ── presenter de menu
-InventoryPresenter  ◀── implementa ── presenter de inventário
-PlayerInput         ◀── implementa ── leitura via terminal
-```
-
-O `init` cria essas implementações e as entrega ao `core` ao montar o jogo.
-
-## Por que essa organização
-
-Como o `core` só conhece as interfaces, o terminal ou uma futura interface gráfica
-precisam apenas implementar `CombatPresenter`, `MenuPresenter`, `InventoryPresenter`
-e `PlayerInput`. As regras do jogo continuam as mesmas, sem nenhuma alteração no `core`.
+A câmera ortográfica elevada enquadra o herói à esquerda e o inimigo à direita.
+O libGDX renderiza a cena em um `FrameBuffer` com profundidade. O shader lê
+cor e brilho por célula e usa um atlas de glifos para formar a imagem ASCII.
+O HUD é desenhado em seguida com uma fonte monoespaçada separada.
+Os shaders, o atlas, a fonte e o áudio ficam em `assets/`.
